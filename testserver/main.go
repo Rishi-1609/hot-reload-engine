@@ -7,7 +7,7 @@ import (
 )
 
 var todos Todos
-var storage = NewStorage[Todos]("testserver/todos.json")
+var storage = NewStorage[Todos]("todos.json")
 
 func main() {
 	storage.Load((&todos))

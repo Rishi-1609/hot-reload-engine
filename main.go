@@ -3,6 +3,9 @@ package main
 import (
 	"fmt"
 	"hot-reload-engine/internal/cli"
+	"os"
+	"os/signal"
+	"syscall"
 )
 
 func main() {
@@ -21,4 +24,13 @@ func main() {
 		fmt.Println("Waiting for process to output")
 		cmd.Wait()
 	}
+
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+
+	fmt.Println(">> Reloader is running. Press Ctrl+C to stop.")
+
+	<-sig
+	fmt.Println("\n>> Shutting down...")
+	cf.Kill()
 }

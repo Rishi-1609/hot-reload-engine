@@ -9,9 +9,10 @@ import (
 )
 
 type CmdFlags struct {
-	Root  string
-	Build string
-	Exec  string
+	Root   string
+	Build  string
+	Exec   string
+	active *exec.Cmd
 }
 
 func NewCmdFlags() *CmdFlags {
@@ -25,12 +26,23 @@ func NewCmdFlags() *CmdFlags {
 	return &cf
 }
 
+func (cf *CmdFlags) Kill() {
+	if cf.active != nil && cf.active.Process != nil {
+		fmt.Println(">> Killing orphaned server process 😈😈😈")
+		cf.active.Process.Kill()
+		cf.active.Wait()
+	}
+}
+
 func (cf *CmdFlags) RunBuild() error {
 	fmt.Printf("Building: %s\n", cf.Build)
 	return cf.runCommand(cf.Build)
 }
 
 func (cf *CmdFlags) RunExec() *exec.Cmd {
+
+	cf.Kill()
+
 	parts := strings.Fields(cf.Exec)
 	if len(parts) == 0 {
 		fmt.Println("empty command")
@@ -50,6 +62,7 @@ func (cf *CmdFlags) RunExec() *exec.Cmd {
 		fmt.Printf("Failed to start: %v\n", err)
 		return nil
 	}
+	cf.active = cmd
 	return cmd
 }
 
