@@ -44,3 +44,19 @@ func (l *ServerLogger) Write(p []byte) (n int, err error) {
 	}
 	return len(p), nil
 }
+
+type BuildLogger struct {
+	PrefixColor string
+}
+
+func NewBuildLogger() *BuildLogger {
+	return &BuildLogger{PrefixColor: Yellow}
+}
+
+func (l *BuildLogger) Write(p []byte) (n int, err error) {
+	sc := bufio.NewScanner(strings.NewReader(string(p)))
+	for sc.Scan() {
+		fmt.Printf("%s[BUILD]%s %s\n", l.PrefixColor, Reset, sc.Text())
+	}
+	return len(p), nil
+}

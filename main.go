@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"hot-reload-engine/internal/CLI_Parser"
 	"hot-reload-engine/internal/File_Watcher"
 	"hot-reload-engine/internal/Logger"
@@ -36,7 +37,8 @@ func main() {
 	Logger.ReloaderLog("Watching for changes. Press Ctrl+C to stop.")
 
 	<-sig
-	Logger.ReloaderLog("\nShutting down...")
+	fmt.Println()
+	Logger.ReloaderLog("Shutting down...")
 	cf.Kill()
 	Logger.ReloaderLog("All processes are terminated.")
 }

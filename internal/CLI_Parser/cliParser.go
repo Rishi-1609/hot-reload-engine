@@ -4,7 +4,6 @@ import (
 	"flag"
 	"fmt"
 	"hot-reload-engine/internal/Logger"
-	"os"
 	"os/exec"
 	"strings"
 )
@@ -81,8 +80,9 @@ func (cf *CmdFlags) runCommand(rawCmd string) error {
 
 	cmd := exec.Command(head, args...)
 
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
+	buildLogger := Logger.NewBuildLogger()
+	cmd.Stdout = buildLogger
+	cmd.Stderr = buildLogger
 
 	cmd.Dir = cf.Root
 	return cmd.Run()
