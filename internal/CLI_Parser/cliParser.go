@@ -1,6 +1,7 @@
 package CLI_Parser
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"hot-reload-engine/internal/Logger"
@@ -9,10 +10,11 @@ import (
 )
 
 type CmdFlags struct {
-	Root   string
-	Build  string
-	Exec   string
-	active *exec.Cmd
+	Root        string
+	Build       string
+	Exec        string
+	active      *exec.Cmd
+	cancelBuild context.CancelFunc
 }
 
 func NewCmdFlags() *CmdFlags {
@@ -35,8 +37,15 @@ func (cf *CmdFlags) Kill() {
 }
 
 func (cf *CmdFlags) RunBuild() error {
+	if cf.cancelBuild != nil {
+		cf.cancelBuild()
+	}
+
+	ct, cancel := context.WithCancel(context.Background())
+	cf.cancelBuild = cancel
+
 	Logger.ReloaderLog("Building: %s\n", cf.Build)
-	return cf.runCommand(cf.Build)
+	return cf.runCommandContext(ct, cf.Build)
 }
 
 func (cf *CmdFlags) RunExec() *exec.Cmd {
@@ -69,8 +78,8 @@ func (cf *CmdFlags) RunExec() *exec.Cmd {
 	return cmd
 }
 
-func (cf *CmdFlags) runCommand(rawCmd string) error {
-	parts := strings.Fields(rawCmd)
+func (cf *CmdFlags) runCommandContext(ct context.Context, raw string) error {
+	parts := strings.Fields(raw)
 	if len(parts) == 0 {
 		return fmt.Errorf("empty command")
 	}
@@ -78,7 +87,7 @@ func (cf *CmdFlags) runCommand(rawCmd string) error {
 	head := parts[0]
 	args := parts[1:]
 
-	cmd := exec.Command(head, args...)
+	cmd := exec.CommandContext(ct, head, args...)
 
 	buildLogger := Logger.NewBuildLogger()
 	cmd.Stdout = buildLogger
