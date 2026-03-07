@@ -7,6 +7,7 @@ import (
 	"hot-reload-engine/internal/Logger"
 	"os/exec"
 	"strings"
+	"syscall"
 )
 
 type CmdFlags struct {
@@ -31,7 +32,8 @@ func NewCmdFlags() *CmdFlags {
 func (cf *CmdFlags) Kill() {
 	if cf.active != nil && cf.active.Process != nil {
 		Logger.ReloaderLog("Killing orphaned server process (PID: %d) 😈😈😈", cf.active.Process.Pid)
-		cf.active.Process.Kill()
+		pgid := -cf.active.Process.Pid
+		syscall.Kill(pgid, syscall.SIGKILL)
 		cf.active.Wait()
 	}
 }
@@ -44,7 +46,7 @@ func (cf *CmdFlags) RunBuild() error {
 	ct, cancel := context.WithCancel(context.Background())
 	cf.cancelBuild = cancel
 
-	Logger.ReloaderLog("Building: %s\n", cf.Build)
+	Logger.ReloaderLog("Building: %s", cf.Build)
 	return cf.runCommandContext(ct, cf.Build)
 }
 
@@ -62,6 +64,7 @@ func (cf *CmdFlags) RunExec() *exec.Cmd {
 	args := parts[1:]
 
 	cmd := exec.Command(head, args...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 
 	serverLogger := Logger.NewServerLogger()
 	cmd.Stdout = serverLogger
