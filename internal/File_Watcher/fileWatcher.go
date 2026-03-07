@@ -16,7 +16,7 @@ import (
 func Watch(cf *CLI_Parser.CmdFlags) {
 	watcher, err := fsnotify.NewWatcher()
 	if err != nil {
-		Logger.WarningLog("Failed to create watcher: %v, err")
+		Logger.WarningLog("Failed to create watcher: %v", err)
 		return
 	}
 
