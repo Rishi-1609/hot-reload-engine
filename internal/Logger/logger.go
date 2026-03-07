@@ -1,0 +1,46 @@
+package logger
+
+import (
+	"bufio"
+	"fmt"
+	"strings"
+)
+
+const (
+	Reset  = "\033[0m"
+	Red    = "\033[31m"
+	Green  = "\033[32m"
+	Yellow = "\033[33m"
+	Blue   = "\033[34m"
+	Cyan   = "\033[36m"
+)
+
+// Logs from Hot Reload Engine
+func ReloaderLog(format string, a ...interface{}) {
+	msg := fmt.Sprintf(format, a...)
+	fmt.Printf("%s[ENGINE]%s %s\n", Blue, Reset, msg)
+}
+
+// Warning Logs from the hot reload engine
+func WarningLog(format string, a ...interface{}) {
+	msg := fmt.Sprintf(format, a...)
+	fmt.Printf("%s[ENGINE]%s %s\n", Red, Reset, msg)
+}
+
+// --- Log Streamer for the Server process ---
+
+type ServerLogger struct {
+	PrefixColor string
+}
+
+func NewServerLogger() *ServerLogger {
+	return &ServerLogger{PrefixColor: Green}
+}
+
+func (l *ServerLogger) Write(p []byte) (n int, err error) {
+	sc := bufio.NewScanner(strings.NewReader(string(p)))
+	for sc.Scan() {
+		fmt.Printf("%s[Server]%s %s\n", l.PrefixColor, Reset, sc.Text())
+	}
+	return len(p), nil
+}
