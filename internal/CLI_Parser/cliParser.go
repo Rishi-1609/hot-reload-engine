@@ -1,4 +1,4 @@
-package cli
+package CLI_Parser
 
 import (
 	"flag"
