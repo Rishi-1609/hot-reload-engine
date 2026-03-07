@@ -1,4 +1,4 @@
-package logger
+package Logger
 
 import (
 	"bufio"
@@ -40,7 +40,7 @@ func NewServerLogger() *ServerLogger {
 func (l *ServerLogger) Write(p []byte) (n int, err error) {
 	sc := bufio.NewScanner(strings.NewReader(string(p)))
 	for sc.Scan() {
-		fmt.Printf("%s[Server]%s %s\n", l.PrefixColor, Reset, sc.Text())
+		fmt.Printf("%s[SERVER]%s %s\n", l.PrefixColor, Reset, sc.Text())
 	}
 	return len(p), nil
 }

@@ -2,6 +2,7 @@ package File_Watcher
 
 import (
 	"hot-reload-engine/internal/CLI_Parser"
+	"hot-reload-engine/internal/Logger"
 	"log"
 	"os"
 	"path/filepath"
@@ -15,7 +16,8 @@ import (
 func Watch(cf *CLI_Parser.CmdFlags) {
 	watcher, err := fsnotify.NewWatcher()
 	if err != nil {
-		log.Fatal(err)
+		Logger.WarningLog("Failed to create watcher: %v, err")
+		return
 	}
 
 	defer watcher.Close()
@@ -33,13 +35,13 @@ func Watch(cf *CLI_Parser.CmdFlags) {
 			timer.Stop()
 		}
 		timer = time.AfterFunc(interval, func() {
-			log.Printf("Message: %s. Reloading...", msg)
+			Logger.ReloaderLog("Message: %s. Reloading...", msg)
 			err := cf.RunBuild()
 			if err != nil {
-				log.Printf("Build failed! Waiting for file changes...")
+				Logger.WarningLog("Build failed! Waiting for file changes...")
 				return
 			}
-			log.Printf("Build successful. Restarting the server...")
+			Logger.ReloaderLog("Build successful. Restarting the server...")
 			cf.RunExec()
 		})
 	}
@@ -51,7 +53,7 @@ func Watch(cf *CLI_Parser.CmdFlags) {
 				if !ok {
 					return
 				}
-				log.Printf("Event: %s | OP: %s", event.Name, event.Op)
+				Logger.ReloaderLog("Event: %s | OP: %s", event.Name, event.Op)
 
 				mask := fsnotify.Write | fsnotify.Create | fsnotify.Rename | fsnotify.Remove
 
@@ -60,7 +62,7 @@ func Watch(cf *CLI_Parser.CmdFlags) {
 					file, err := os.Stat(event.Name)
 					if err == nil && file.IsDir() {
 						if event.Op&fsnotify.Create == fsnotify.Create {
-							log.Printf("New directory: %s. Added to watch list", event.Name)
+							Logger.ReloaderLog("New directory: %s. Added to watch list", event.Name)
 							hasData := false
 							filepath.Walk(event.Name, func(path string, file os.FileInfo, err error) error {
 								if err != nil {
@@ -114,7 +116,7 @@ func Watch(cf *CLI_Parser.CmdFlags) {
 			if name == ".git" || name == ".gitignore" || name == "bin" {
 				return filepath.SkipDir
 			}
-			log.Printf("Watching: %s", path)
+			Logger.ReloaderLog("Watching: %s", path)
 			return watcher.Add(path)
 		}
 		return nil

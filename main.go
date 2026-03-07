@@ -1,9 +1,9 @@
 package main
 
 import (
-	"fmt"
 	"hot-reload-engine/internal/CLI_Parser"
 	"hot-reload-engine/internal/File_Watcher"
+	"hot-reload-engine/internal/Logger"
 	"os"
 	"os/signal"
 	"syscall"
@@ -12,17 +12,17 @@ import (
 func main() {
 	cf := CLI_Parser.NewCmdFlags()
 
+	Logger.ReloaderLog("Starting Hot Reload Engine...")
+
 	err := cf.RunBuild()
 	if err != nil {
-		fmt.Printf("Test failed at Build: %v\n", err)
+		Logger.ReloaderLog("Initial build failed: %v\n", err)
 		return
 	}
 
 	cmd := cf.RunExec()
 	if cmd == nil {
-		fmt.Println("Test failed at exec")
-
-		fmt.Println("Waiting for process to output")
+		Logger.WarningLog("Failed to execute server.")
 		cmd.Wait()
 	}
 
@@ -33,10 +33,10 @@ func main() {
 		File_Watcher.Watch(cf)
 	}()
 
-	fmt.Println(">> Reloader is running. Press Ctrl+C to stop.")
+	Logger.ReloaderLog("Watching for changes. Press Ctrl+C to stop.")
 
 	<-sig
-	fmt.Println("\n>> Shutting down...")
+	Logger.ReloaderLog("\nShutting down...")
 	cf.Kill()
-	fmt.Println(">>All processes are terminated.")
+	Logger.ReloaderLog("All processes are terminated.")
 }

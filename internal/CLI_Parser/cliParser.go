@@ -3,6 +3,7 @@ package CLI_Parser
 import (
 	"flag"
 	"fmt"
+	"hot-reload-engine/internal/Logger"
 	"os"
 	"os/exec"
 	"strings"
@@ -28,14 +29,14 @@ func NewCmdFlags() *CmdFlags {
 
 func (cf *CmdFlags) Kill() {
 	if cf.active != nil && cf.active.Process != nil {
-		fmt.Println(">> Killing orphaned server process 😈😈😈")
+		Logger.ReloaderLog("Killing orphaned server process (PID: %d) 😈😈😈", cf.active.Process.Pid)
 		cf.active.Process.Kill()
 		cf.active.Wait()
 	}
 }
 
 func (cf *CmdFlags) RunBuild() error {
-	fmt.Printf("Building: %s\n", cf.Build)
+	Logger.ReloaderLog("Building: %s\n", cf.Build)
 	return cf.runCommand(cf.Build)
 }
 
@@ -45,7 +46,7 @@ func (cf *CmdFlags) RunExec() *exec.Cmd {
 
 	parts := strings.Fields(cf.Exec)
 	if len(parts) == 0 {
-		fmt.Println("empty command")
+		Logger.WarningLog("empty exec command")
 		return nil
 	}
 
@@ -54,15 +55,18 @@ func (cf *CmdFlags) RunExec() *exec.Cmd {
 
 	cmd := exec.Command(head, args...)
 
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
+	serverLogger := Logger.NewServerLogger()
+	cmd.Stdout = serverLogger
+	cmd.Stderr = serverLogger
+
 	cmd.Dir = cf.Root
 	err := cmd.Start()
 	if err != nil {
-		fmt.Printf("Failed to start: %v\n", err)
+		Logger.WarningLog("Failed to start server: %v\n", err)
 		return nil
 	}
 	cf.active = cmd
+	Logger.ReloaderLog("Server started successfully (PID: %d)", cmd.Process.Pid)
 	return cmd
 }
 
