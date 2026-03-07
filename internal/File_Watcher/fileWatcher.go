@@ -5,6 +5,9 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
+	"time"
 
 	"github.com/fsnotify/fsnotify"
 )
@@ -17,6 +20,30 @@ func Watch(cf *CLI_Parser.CmdFlags) {
 
 	defer watcher.Close()
 
+	var (
+		mutex    sync.Mutex
+		timer    *time.Timer
+		interval = 200 * time.Millisecond
+	)
+
+	debouncedReload := func(msg string) {
+		mutex.Lock()
+		defer mutex.Unlock()
+		if timer != nil {
+			timer.Stop()
+		}
+		timer = time.AfterFunc(interval, func() {
+			log.Printf("Message: %s. Reloading...", msg)
+			err := cf.RunBuild()
+			if err != nil {
+				log.Printf("Build failed! Waiting for file changes...")
+				return
+			}
+			log.Printf("Build successful. Restarting the server...")
+			cf.RunExec()
+		})
+	}
+
 	go func() {
 		for {
 			select {
@@ -24,18 +51,47 @@ func Watch(cf *CLI_Parser.CmdFlags) {
 				if !ok {
 					return
 				}
-				log.Printf("DEBUG: Received event: %s (%s)", event.Name, event.Op)
-				log.Printf("EVENT: %s | OP: %s", event.Name, event.Op)
+				log.Printf("Event: %s | OP: %s", event.Name, event.Op)
 
-				mask := fsnotify.Write | fsnotify.Create | fsnotify.Rename
+				mask := fsnotify.Write | fsnotify.Create | fsnotify.Rename | fsnotify.Remove
 
 				if event.Op&mask != 0 {
+
+					file, err := os.Stat(event.Name)
+					if err == nil && file.IsDir() {
+						if event.Op&fsnotify.Create == fsnotify.Create {
+							log.Printf("New directory: %s. Added to watch list", event.Name)
+							hasData := false
+							filepath.Walk(event.Name, func(path string, file os.FileInfo, err error) error {
+								if err != nil {
+									return err
+								}
+
+								if file.IsDir() {
+									watcher.Add(path)
+								} else {
+									ext := filepath.Ext(path)
+									if ext != ".git" && ext != ".gitignore" {
+										hasData = true
+									}
+								}
+
+								return nil
+							})
+
+							if hasData {
+								debouncedReload("Found folders with data")
+							}
+						}
+						continue
+					}
+
 					ext := filepath.Ext(event.Name)
-					if ext == ".go" || ext == ".json" {
-						log.Printf("File modified: %s. Reloading...", event.Name)
-						cf.Kill()
-						cf.RunBuild()
-						cf.RunExec()
+					isBinary := strings.HasSuffix(event.Name, "app")
+					isDeleted := ext == "" && (event.Op&fsnotify.Remove != 0 || event.Op&fsnotify.Rename != 0)
+					tracked := (ext == ".go" || ext == ".json" || ext == ".env" || ext == ".txt")
+					if (tracked || isDeleted) && !isBinary {
+						debouncedReload(event.Name)
 					}
 				}
 
@@ -55,7 +111,7 @@ func Watch(cf *CLI_Parser.CmdFlags) {
 
 		if file.IsDir() {
 			name := file.Name()
-			if name == ".git" || name == ".gitignore" {
+			if name == ".git" || name == ".gitignore" || name == "bin" {
 				return filepath.SkipDir
 			}
 			log.Printf("Watching: %s", path)

@@ -16,7 +16,7 @@ func main() {
 	http.HandleFunc("/toggle", toggleHandler)
 	http.HandleFunc("/delete", deleteHandler)
 
-	fmt.Println(("Server running on :8080"))
+	fmt.Println(("Server listening on :8080"))
 
 	http.ListenAndServe(":8080", nil)
 }
